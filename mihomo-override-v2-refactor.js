@@ -276,9 +276,10 @@ function sel(name, proxies) {
   return group;
 }
 
-// 构造完整选择组：在通用入口前面放常见兜底项，后面再展开所有地区组和真实节点。
-function fullSelect(name, allNames) {
-  return sel(name, ["🚀 节点选择", "DIRECT", "REJECT", ...REGION_GROUPS, ...allNames]);
+// 构造完整选择组：首选项排在最前，其余地区组和真实节点仍可手动切换。
+function fullSelect(name, allNames, preferred = "🚀 节点选择") {
+  const candidates = ["🚀 节点选择", "DIRECT", "REJECT", ...REGION_GROUPS, ...allNames];
+  return sel(name, [preferred, ...candidates.filter((candidate) => candidate !== preferred)]);
 }
 
 // 根据分类结果组装所有代理组。
@@ -294,7 +295,7 @@ function buildProxyGroups(classified) {
     sel("🏠 家宽节点", [...jiakuan]),
     sel("🌐 其他", [...other]),
     sel("🎯 中转节点", [...transit]),
-    sel("✨ Gemini", jiakuan.length ? ["🏠 家宽节点"] : ["🚀 节点选择"]),
+    fullSelect("✨ Gemini", allNames, jiakuan.length ? "🏠 家宽节点" : "🚀 节点选择"),
     sel("🤖 AI 服务", ["🚀 节点选择", "🏠 家宽节点"]),
     fullSelect("📹 Zoom", allNames),
     fullSelect("Ⓜ️ 微软服务", allNames),
