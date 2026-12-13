@@ -80,6 +80,18 @@ const DNS_POLICY_DIDI_MIHOMO = {
   "+.xiaojukeji.com": DIDI_NS,
 };
 
+// Google 账号登录、OAuth 和 reCAPTCHA 使用的共享域名，按完整主机名分流。
+const GOOGLE_SIGN_IN_DOMAINS = [
+  "accounts.google.com",
+  "myaccount.google.com",
+  "oauth2.googleapis.com",
+  "openidconnect.googleapis.com",
+  "www.google.com",
+  "www.recaptcha.net",
+  "ssl.gstatic.com",
+  "www.gstatic.com",
+];
+
 const PROFILE_SETTINGS = { "store-selected": true, "store-fake-ip": false };
 
 // Sniffer 固定开启，用来把纯 IP / TLS / QUIC 请求尽量映射回域名语义。
@@ -171,7 +183,9 @@ const RULE_PROVIDER_DEFS = [
 // 4. IP 规则（no-resolve）放最后，避免不必要的 DNS 解析。
 const RULES = [
   "RULE-SET,category-ads-all,🛑 广告拦截",
+  // 上游 google-gemini 同时覆盖 Gemini、Antigravity 等 Google AI 服务。
   "RULE-SET,google-gemini,✨ Gemini",
+  ...GOOGLE_SIGN_IN_DOMAINS.map((domain) => `DOMAIN,${domain},✨ Gemini`),
   "RULE-SET,category-ai-chat-!cn,🤖 AI 服务",
   // Zoom 同时包含 zoom.com.cn，必须放在 CN / 非 CN 汇总规则之前才能完整进入独立分组
   "RULE-SET,zoom,📹 Zoom",
@@ -280,7 +294,7 @@ function buildProxyGroups(classified) {
     sel("🏠 家宽节点", [...jiakuan]),
     sel("🌐 其他", [...other]),
     sel("🎯 中转节点", [...transit]),
-    fullSelect("✨ Gemini", allNames),
+    sel("✨ Gemini", jiakuan.length ? ["🏠 家宽节点"] : ["🚀 节点选择"]),
     sel("🤖 AI 服务", ["🚀 节点选择", "🏠 家宽节点"]),
     fullSelect("📹 Zoom", allNames),
     fullSelect("Ⓜ️ 微软服务", allNames),
@@ -363,6 +377,7 @@ function buildStashDnsPatch() {
 
 // mihomo 专属 DNS patch：更强调规则分流与按分组选择上游 DNS。
 function buildMihomoDnsPatch() {
+  const googleAiNameservers = ["https://1.1.1.1/dns-query#✨ Gemini", "https://8.8.8.8/dns-query#✨ Gemini"];
   return {
     "fake-ip-filter-mode": "blacklist",
     "respect-rules": true,
@@ -387,12 +402,13 @@ function buildMihomoDnsPatch() {
       "+.cloud-nodes.com": ["124.221.68.73:1053"],
       ...DNS_POLICY_DIDI_MIHOMO,
       "+.jacian.com": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT", "system"],
+      ...Object.fromEntries(GOOGLE_SIGN_IN_DOMAINS.map((domain) => [domain, googleAiNameservers])),
       "geosite:cn": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT"],
       "geosite:private": ["system"],
       "geosite:google-cn": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT"],
       "geosite:openai": ["https://1.1.1.1/dns-query#🤖 AI 服务", "https://8.8.8.8/dns-query#🤖 AI 服务"],
       "geosite:anthropic": ["https://1.1.1.1/dns-query#🤖 AI 服务", "https://8.8.8.8/dns-query#🤖 AI 服务"],
-      "geosite:google-gemini": ["https://1.1.1.1/dns-query#✨ Gemini", "https://8.8.8.8/dns-query#✨ Gemini"],
+      "geosite:google-gemini": googleAiNameservers,
     },
   };
 }
